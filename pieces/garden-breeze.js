@@ -19,8 +19,8 @@ export const meta = {
   category: "landscapes",
   note: "A serene Japanese garden with wandering gardener, playful cat, drifting dandelions, and misty mountains.",
   tags: ["garden", "japanese", "peaceful", "nature", "landscape", "zen"],
-  cols: 60,
-  rows: 25,
+  cols: 120,
+  rows: 50,
   fps: 12,
   palette: palette(P),
 };
@@ -35,15 +35,15 @@ export default function create() {
       let ch = " ";
       let co;
       
-      if (y < 5) {
+      if (y < 10) {
         // === SKY (gradient) ===
-        const skyIdx = Math.min(4, Math.floor((y / 5) * 5));
+        const skyIdx = Math.min(4, Math.floor((y / 10) * 5));
         ch = " ";
         co = KEYS[SKY + skyIdx];
-      } else if (y < 12) {
+      } else if (y < 24) {
         // === MOUNTAINS (textured with bold blocks) ===
-        const mtnNoise = fbm(x / 15, (y - 5) / 8, 3);
-        const texture = noise2(x / 3, y / 2, 5);
+        const mtnNoise = fbm(x / 30, (y - 10) / 15, 3);
+        const texture = noise2(x / 5, y / 4, 5);
         
         // Use bold block characters for mountain
         if (mtnNoise > 0.4 && texture > 0.3) ch = "█";
@@ -55,8 +55,8 @@ export default function create() {
         co = KEYS[MOUNTAIN + mtnIdx];
       } else {
         // === GRASS (bold characters) ===
-        const grassN1 = fbm(x / 10, y / 8, 2);
-        const grassN2 = noise2(x / 3, y / 3, 5);
+        const grassN1 = fbm(x / 20, y / 15, 2);
+        const grassN2 = noise2(x / 5, y / 5, 5);
         const totalN = (grassN1 + grassN2) * 0.5;
         
         // Use bold grass shapes
@@ -73,81 +73,101 @@ export default function create() {
     }
     
     // === WATER STREAM (animated) ===
-    for (let y = 10; y < 18; y++) {
-      for (let x = 8; x < 14; x++) {
-        const wobble = Math.sin(y * 0.5 + t) * 1.5;
+    for (let y = 20; y < 35; y++) {
+      for (let x = 15; x < 28; x++) {
+        const wobble = Math.sin(y * 0.3 + t) * 3;
         const wx = Math.round(x + wobble);
         
-        if (wx > 7 && wx < 15 && y < rows) {
+        if (wx > 14 && wx < 30 && y < rows) {
           g.set(wx, y, "≈", KEYS[WATER]);
         }
       }
     }
     
     // === GARDENER (position and animation) ===
-    const gardX = Math.round(20 + Math.sin(t * 0.3) * 8);
-    const gardY = 18;
+    const gardX = Math.round(35 + Math.sin(t * 0.3) * 15);
+    const gardY = 36;
     
     // Hat
-    g.set(gardX, gardY - 4, "▲", KEYS[HUT]);
+    g.set(gardX, gardY - 8, "▲", KEYS[HUT]);
+    g.set(gardX - 1, gardY - 7, " ", KEYS[HUT]);
+    g.set(gardX + 1, gardY - 7, " ", KEYS[HUT]);
     
     // Head
-    g.set(gardX, gardY - 3, "●", KEYS[CHAR]);
+    g.set(gardX, gardY - 6, "O", KEYS[CHAR]);
+    g.set(gardX - 1, gardY - 5, ".", KEYS[CHAR + 2]);
+    g.set(gardX + 1, gardY - 5, ".", KEYS[CHAR + 2]);
     
     // Torso  
-    g.set(gardX, gardY - 1, "█", KEYS[CHAR]);
+    g.set(gardX - 1, gardY - 3, "\\", KEYS[CHAR]);
+    g.set(gardX, gardY - 3, "|", KEYS[CHAR]);
+    g.set(gardX + 1, gardY - 3, "/", KEYS[CHAR]);
+    g.set(gardX, gardY - 2, "█", KEYS[CHAR]);
     
     // Legs
-    const legSwing = Math.sin(t * 2) * 1;
-    const lx1 = Math.round(gardX - 1);
-    const lx2 = Math.round(gardX + 1);
-    g.set(lx1, gardY + 1, "|", KEYS[CHAR + 1]);
-    g.set(lx2, gardY + 1, "|", KEYS[CHAR + 1]);
-    
-    // Arms & rake
-    g.set(gardX - 2, gardY - 1, "\\", KEYS[CHAR]);
-    g.set(gardX + 2, gardY - 1, "/", KEYS[HUT + 2]);
+    g.set(gardX - 1, gardY, "|", KEYS[CHAR + 1]);
+    g.set(gardX + 1, gardY, "|", KEYS[CHAR + 1]);
     
     // === CAT (position and animation) ===
-    const catX = Math.round(45 + Math.sin(t * 0.4) * 8);
-    const catBounce = Math.abs(Math.sin(t * 2)) * 1;
-    const catY = Math.round(19 - catBounce);
+    const catX = Math.round(80 + Math.sin(t * 0.4) * 15);
+    const catBounce = Math.abs(Math.sin(t * 2)) * 2;
+    const catY = Math.round(38 - catBounce);
     
-    // Body
-    g.set(catX, catY, "@", KEYS[CHAR]);
-    g.set(catX - 1, catY, "(", KEYS[CHAR]);
-    g.set(catX + 1, catY, ")", KEYS[CHAR]);
+    // Body and head
+    g.set(catX - 2, catY, "(", KEYS[CHAR]);
+    g.set(catX - 1, catY, "@", KEYS[CHAR]);
+    g.set(catX, catY, ")", KEYS[CHAR]);
     
-    // Head and ears
-    g.set(catX, catY - 1, "^", KEYS[CHAR]);
-    g.set(catX - 1, catY - 2, "^", KEYS[CHAR]);
-    g.set(catX + 1, catY - 2, "^", KEYS[CHAR]);
+    // Ears
+    g.set(catX - 2, catY - 2, "^", KEYS[CHAR]);
+    g.set(catX, catY - 2, "^", KEYS[CHAR]);
+    
+    // Eyes
+    g.set(catX - 2, catY - 1, ".", KEYS[CHAR + 2]);
+    g.set(catX, catY - 1, ".", KEYS[CHAR + 2]);
     
     // Paws
-    g.set(catX - 1, catY + 1, "v", KEYS[CHAR]);
-    g.set(catX + 1, catY + 1, "v", KEYS[CHAR]);
+    g.set(catX - 2, catY + 2, "v", KEYS[CHAR]);
+    g.set(catX, catY + 2, "v", KEYS[CHAR]);
+    
+    // Tail
+    for (let s = 0; s < 5; s++) {
+      const tx = Math.round(catX + 1 + s);
+      const ty = Math.round(catY + Math.sin(t * 2.5 + s * 0.3) * 1.5);
+      g.set(tx, ty, "~", KEYS[CHAR + 1]);
+    }
     
     // === DANDELIONS (drifting) ===
-    for (let i = 0; i < 8; i++) {
-      const phase = (t + i * 1.5) % 8;
-      const dx = Math.round(10 + i * 6 + Math.sin(t * 0.2 + i) * 10);
-      const dy = Math.round(3 + (phase * 1.5) % 8);
+    for (let i = 0; i < 15; i++) {
+      const phase = (t + i * 1.5) % 15;
+      const dx = Math.round(20 + i * 7 + Math.sin(t * 0.2 + i) * 20);
+      const dy = Math.round(5 + (phase * 2) % 15);
       
       if (dx > 0 && dx < cols && dy >= 0 && dy < rows) {
         g.set(dx, dy, "*", KEYS[WATER]);
       }
     }
     
-    // === HUT (simple bold structure) ===
-    const hutX = 35, hutY = 14;
-    for (let hx = 0; hx < 7; hx++) {
-      g.set(hutX + hx, hutY - 2, "▀", KEYS[HUT]);
+    // === HUT (larger structure) ===
+    const hutX = 60, hutY = 28;
+    
+    // Roof
+    for (let hx = 0; hx < 12; hx++) {
+      const roofY = hutY - 3 - Math.abs(hx - 6) / 4;
+      g.set(hutX + hx, Math.round(roofY), "▀", KEYS[HUT]);
     }
-    for (let hy = 0; hy < 3; hy++) {
-      g.set(hutX + 1, hutY + hy, "█", KEYS[HUT + 1]);
-      g.set(hutX + 5, hutY + hy, "█", KEYS[HUT + 1]);
+    
+    // Walls
+    for (let hy = 0; hy < 5; hy++) {
+      g.set(hutX + 2, hutY + hy, "█", KEYS[HUT + 1]);
+      g.set(hutX + 9, hutY + hy, "█", KEYS[HUT + 1]);
     }
-    g.set(hutX + 3, hutY + 1, "█", KEYS[HUT + 2]); // door
+    
+    // Door
+    g.set(hutX + 5, hutY + 1, "█", KEYS[HUT + 2]);
+    g.set(hutX + 6, hutY + 1, "█", KEYS[HUT + 2]);
+    g.set(hutX + 5, hutY + 2, "█", KEYS[HUT + 2]);
+    g.set(hutX + 6, hutY + 2, "█", KEYS[HUT + 2]);
     
     return g.frame();
   };
