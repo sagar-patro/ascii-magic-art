@@ -25,10 +25,15 @@ const BASE = new URL(/\/runtime\/[^/]*$/.test(new URL(import.meta.url).pathname)
 class AsciiArt extends HTMLElement {
   static get observedAttributes() { return ["piece", "speed", "still", "size", "bg", "look", "chars", "mono", "contrast", "dot-size", "steps", "density", "all"]; }
   connectedCallback() { this.start(); }
-  disconnectedCallback() { this.stop?.(); }
+  disconnectedCallback() { this.gen = (this.gen || 0) + 1; this.stop?.(); }
   attributeChangedCallback() { if (this.isConnected) this.start(); }
   async start() {
     this.stop?.();
+    this.stop = null;
+    // Upgrading the element fires this once per attribute plus once on connect, all before the
+    // piece import below resolves. Only the latest call may create a player; the earlier ones
+    // would otherwise each start a player that nothing could ever stop.
+    const gen = (this.gen = (this.gen || 0) + 1);
     const slug = (this.getAttribute("piece") || "").replace(/[^a-z0-9-]/g, "");
     if (!slug) return;
     if (!this.pre) {
@@ -44,6 +49,7 @@ class AsciiArt extends HTMLElement {
     this.setAttribute("role", "img");
     try {
       const mod = await import(`${BASE}pieces/${slug}.js`);
+      if (gen !== this.gen) return; // superseded while the piece was loading
       if (!this.getAttribute("aria-label")) this.setAttribute("aria-label", mod.meta.name + ", animated ASCII art");
       // a piece's own settings come straight from attributes of the same name (repo="..." stars="...")
       const P = mod.meta.params || {}, values = {};

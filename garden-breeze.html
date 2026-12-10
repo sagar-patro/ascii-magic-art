@@ -1,0 +1,182 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>Garden Breeze - ASCII Art</title>
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  html, body {
+    width: 100%; height: 100%;
+    overflow: hidden;
+    background: #000;
+  }
+  #stage {
+    position: fixed;
+    top: 0; left: 0;
+    width: 100vw; height: 100vh;
+    overflow: hidden;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: #000;
+    pointer-events: none;
+  }
+  ascii-art { transform-origin: center center; }
+  #frozen {
+    position: fixed;
+    top: 0; left: 0;
+    width: 100vw; height: 100vh;
+    object-fit: fill;
+    display: none;
+  }
+  /* Minimal, unobtrusive overlay: fades out, reappears on mouse move */
+  #hud {
+    position: fixed;
+    bottom: 0; left: 0; right: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 10px;
+    padding: 10px;
+    background: linear-gradient(transparent, rgba(0,0,0,0.6));
+    transition: opacity 0.6s ease;
+    opacity: 1;
+  }
+  #hud.hidden { opacity: 0; pointer-events: none; }
+  #hud button {
+    padding: 6px 14px;
+    background: rgba(20,20,20,0.7);
+    color: #9f9;
+    border: 1px solid #4a4;
+    border-radius: 4px;
+    cursor: pointer;
+    font-family: 'Courier New', monospace;
+    font-size: 13px;
+  }
+  #hud button:hover { background: #0f0; color: #000; }
+  #hud .status { color: #7a7; font-size: 12px; font-family: 'Courier New', monospace; }
+  #title {
+    position: fixed;
+    top: 10px; left: 50%;
+    transform: translateX(-50%);
+    color: #cfc;
+    font-family: 'Courier New', monospace;
+    font-size: 14px;
+    text-shadow: 0 0 8px rgba(100,255,100,0.6);
+    transition: opacity 0.6s ease;
+    opacity: 0.85;
+    pointer-events: none;
+  }
+  #title.hidden { opacity: 0; }
+</style>
+</head>
+<body>
+  <div id="title">Garden Breeze</div>
+  <div id="stage">
+    <ascii-art id="art" piece="garden-breeze" bg="#000000"></ascii-art>
+  </div>
+  <img id="frozen" alt="">
+
+  <div id="hud">
+    <button id="playBtn">⏸ Pause</button>
+    <button id="fsBtn">⛶ Fullscreen</button>
+    <span class="status" id="res">rendering live, never loops or repeats · press F for fullscreen, H to hide HUD</span>
+  </div>
+
+<script type="module">
+  import './runtime/ascii.js';
+  import { CELL_W } from './runtime/canvas.js';
+
+  const art = document.getElementById('art');
+  const stage = document.getElementById('stage');
+  const frozen = document.getElementById('frozen');
+  const hud = document.getElementById('hud');
+  const title = document.getElementById('title');
+  const resEl = document.getElementById('res');
+  const playBtn = document.getElementById('playBtn');
+
+  let cols = 240, rows = 120;
+  let paused = false;
+
+  function getCanvas() {
+    return art.shadowRoot && art.shadowRoot.querySelector('canvas');
+  }
+
+  // Fill the viewport height exactly (crisp vertical resolution), then stretch
+  // horizontally via transform so every edge of the screen is covered with no
+  // letterbox bars, since the character grid's aspect rarely matches the
+  // display's aspect ratio. A mild horizontal stretch is imperceptible on a
+  // wall projection and far better than wasted black borders.
+  function fitSize() {
+    const fontSize = window.innerHeight / (rows * CELL_W);
+    art.setAttribute('size', fontSize.toFixed(2));
+    requestAnimationFrame(() => {
+      const canvas = getCanvas();
+      if (!canvas) return;
+      const rect = canvas.getBoundingClientRect();
+      if (!rect.width) return;
+      const scaleX = window.innerWidth / rect.width;
+      art.style.transform = `scaleX(${scaleX})`;
+      resEl.dataset.base = `${cols}x${rows} @ ${fontSize.toFixed(1)}px (x${scaleX.toFixed(2)})`;
+      updateStatus();
+    });
+  }
+
+  function updateStatus() {
+    resEl.textContent = (resEl.dataset.base || '') + ' · rendering live, never loops or repeats · press F for fullscreen, H to hide HUD';
+  }
+
+  async function init() {
+    try {
+      const mod = await import('./pieces/garden-breeze.js');
+      cols = mod.meta.cols;
+      rows = mod.meta.rows;
+    } catch (e) { /* fall back to the defaults above */ }
+    await customElements.whenDefined('ascii-art');
+    fitSize();
+  }
+
+  function togglePlay() {
+    const canvas = getCanvas();
+    if (!canvas) return;
+    if (!paused) {
+      frozen.src = canvas.toDataURL();
+      frozen.style.display = 'block';
+      stage.style.visibility = 'hidden';
+      playBtn.textContent = '▶ Play';
+    } else {
+      frozen.style.display = 'none';
+      stage.style.visibility = 'visible';
+      playBtn.textContent = '⏸ Pause';
+    }
+    paused = !paused;
+  }
+
+  function toggleFullscreen() {
+    if (!document.fullscreenElement) document.documentElement.requestFullscreen().catch(() => {});
+    else document.exitFullscreen();
+  }
+
+  let hideTimer = null;
+  function showHud() {
+    hud.classList.remove('hidden');
+    title.classList.remove('hidden');
+    clearTimeout(hideTimer);
+    hideTimer = setTimeout(() => { hud.classList.add('hidden'); title.classList.add('hidden'); }, 3000);
+  }
+
+  document.getElementById('playBtn').addEventListener('click', togglePlay);
+  document.getElementById('fsBtn').addEventListener('click', toggleFullscreen);
+  window.addEventListener('resize', fitSize);
+  window.addEventListener('mousemove', showHud);
+  window.addEventListener('keydown', (e) => {
+    if (e.key === 'f' || e.key === 'F') toggleFullscreen();
+    if (e.key === 'h' || e.key === 'H') hud.classList.toggle('hidden');
+    if (e.key === ' ') { togglePlay(); e.preventDefault(); }
+  });
+  showHud();
+  init();
+</script>
+</body>
+</html>

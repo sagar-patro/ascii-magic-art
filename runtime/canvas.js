@@ -372,6 +372,45 @@ function paintText(ctx, frame, palette, x, y, cw, ch, ink, atlas, dpr = 1) {
   }
 }
 
+/**
+ * Delta painter for pieces that set meta.delta: most of their cells never change
+ * between frames, so only the cells that differ from `prev` are cleared and
+ * redrawn. Cells sit on whole device pixels so a repainted cell never leaves a
+ * seam against its untouched neighbours. Pass prev = null to paint everything.
+ * Returns false when it cannot be used (no colour layer or atlas), so the
+ * caller falls back to a full paint.
+ */
+export function paintTextDelta(ctx, frame, prev, palette, cw, ch, ink, atlas, dpr = 1) {
+  if (!atlas || typeof frame === "string" || !frame.color) return false;
+  ink = toHex(ink);
+  const key = cw + "x" + ch + "@" + dpr;
+  if (atlas.key !== key) { atlas.reset(cw, ch, dpr); atlas.key = key; prev = null; }
+  const T = frame.text.split("\n"), C = frame.color.split("\n");
+  const PT = prev && prev.text.split("\n"), PC = prev && prev.color.split("\n");
+  ctx.save();
+  ctx.setTransform(1, 0, 0, 1, 0, 0);
+  if (!prev) ctx.clearRect(0, 0, ctx.canvas.width, ctx.canvas.height);
+  const X = (c) => Math.round(c * cw * dpr), Y = (r) => Math.round(r * ch * dpr);
+  for (let r = 0; r < T.length; r++) {
+    if (PT && T[r] === PT[r] && C[r] === PC[r]) continue;
+    const row = [...T[r]], col = [...C[r]], prow = PT && [...PT[r]], pcol = PC && [...PC[r]];
+    const y0 = Y(r), h = Y(r + 1) - y0;
+    for (let c = 0; c < row.length; c++) {
+      const g = row[c], k = col[c];
+      if (prow && g === prow[c] && k === pcol[c]) continue;
+      const x0 = X(c), w = X(c + 1) - x0;
+      ctx.clearRect(x0, y0, w, h);
+      if (g === " ") continue;
+      const fill = (k && k !== " " && palette && palette[k]) || ink;
+      if (g === "█") { ctx.fillStyle = fill; ctx.fillRect(x0, y0, w, h); continue; }
+      const [sx, sy] = atlas.tile(g, fill);
+      ctx.drawImage(atlas.canvas, sx, sy, atlas.tw, atlas.th, x0, y0, w, h);
+    }
+  }
+  ctx.restore();
+  return true;
+}
+
 /** Back-compat: draw a frame sized by font px. Returns [width, height]. */
 export function drawFrame(ctx, frame, palette, opts) {
   const { px = 14, aspect = 1 / CELL_W } = opts;

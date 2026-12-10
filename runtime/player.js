@@ -7,7 +7,7 @@
  */
 
 import { withLook, restyle } from "./glyphs.js";
-import { paint, renderMode, cellAspect, CELL_W, GlyphAtlas } from "./canvas.js";
+import { paint, paintTextDelta, renderMode, cellAspect, CELL_W, GlyphAtlas } from "./canvas.js";
 
 const ESC = { "&": "&amp;", "<": "&lt;", ">": "&gt;" };
 // Braille and the long diagonals fall back to a wider font than the cell in
@@ -116,6 +116,9 @@ export function play(pre, mod, opts = {}) {
       pre.style.display = "none";
     };
     measure();
+    // meta.delta: the piece barely changes between frames, so repaint only the cells that did.
+    const delta = !!meta.delta && mode === "text";
+    let shown = null; // the last frame painted, kept for the diff
     render = (t) => {
       const now = performance.now();
       if (now - checked > 500) { checked = now; measure(); }
@@ -124,12 +127,18 @@ export function play(pre, mod, opts = {}) {
       const f = k > 1 ? restyle(raw(t), meta.palette, { ...look, merge: k }) : draw(t);
       const W = Math.ceil(meta.cols * cw), H = Math.ceil(meta.rows * ch);
       if (cv.width !== Math.round(W * dpr) || cv.height !== Math.round(H * dpr)) {
-        cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr);
+        cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr); // resizing clears the canvas
         cv.style.width = W + "px"; cv.style.height = H + "px";
+        shown = null;
       }
-      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-      ctx.clearRect(0, 0, W, H);
-      paint(ctx, f, f.palette || meta.palette, { ...look, cw: cw * k, ch: ch * k, mode, ink: color, atlas, dpr });
+      if (delta && k === 1 && paintTextDelta(ctx, f, shown, f.palette || meta.palette, cw, ch, color, atlas, dpr)) {
+        shown = f;
+      } else {
+        shown = null;
+        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+        ctx.clearRect(0, 0, W, H);
+        paint(ctx, f, f.palette || meta.palette, { ...look, cw: cw * k, ch: ch * k, mode, ink: color, atlas, dpr });
+      }
       if (opts.onFrame) opts.onFrame(f, t);
     };
   }
